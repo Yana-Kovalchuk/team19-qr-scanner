@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сканер квитків — команда 19</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #f5f5f5; color: #222; }
+  h1 { font-size: 20px; text-align: center; margin: 0 0 12px; }
+  .box { max-width: 420px; margin: 0 auto 12px; background: #fff; border-radius: 12px; padding: 12px; }
+  label { display: block; font-size: 14px; margin: 6px 0 4px; }
+  input, select, button { font-size: 16px; padding: 10px; border-radius: 8px; border: 1px solid #ccc; width: 100%; box-sizing: border-box; }
+  button { background: #1a73e8; color: #fff; border: none; margin-top: 8px; }
+  #count { text-align: center; font-weight: 600; margin-top: 8px; }
+  #reader { max-width: 420px; margin: 0 auto 12px; }
+  #list div { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eee; }
+  #list button { width: auto; margin: 0; padding: 6px 10px; }
+  #result { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+            font-size: 28px; color: #fff; text-align: center; padding: 24px; }
+  #result.ok { background: #1e8e3e; }
+  #result.already { background: #f9ab00; color: #222; }
+  #result.invalid { background: #d93025; }
+  #result.info { background: #1a73e8; }
+</style>
+</head>
+<body>
+<h1>Сканер квитків</h1>
+
+<div class="box">
+  <label for="pin">PIN організатора</label>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+  <label for="event">Захід</label>
+  <select id="event"></select>
+  <div id="count"></div>
+</div>
+
+<div id="reader"></div>
+
+<div class="box">
+  <label for="q">Ручний пошук за прізвищем</label>
+  <input id="q" type="search">
+  <button id="find">Знайти</button>
+  <div id="list"></div>
+</div>
+
+<div id="result"></div>
+
+<script>
+  // Адреса вебхуків n8n
+  const API = 'https://vengeryana.app.n8n.cloud/webhook';
+  const $ = id => document.getElementById(id);
+  let busy = false;
+
+  // PIN зберігається в цьому браузері, щоб не вводити його щоразу
+  try { $('pin').value = localStorage.getItem('pin') || ''; } catch (e) {}
+  $('pin').addEventListener('change', () => {
+    try { localStorage.setItem('pin', $('pin').value); } catch (e) {}
+  });
+
+  // Відповідь на весь екран на 2 секунди, потім можна сканувати далі
+  function show(cls, text) {
+    $('result').className = cls;
+    $('result').textContent = text;
+    $('result').style.display = 'flex';
+    if (navigator.vibrate) navigator.vibrate(cls === 'ok' ? 100 : [100, 80, 100]);
+    setTimeout(() => { $('result').style.display = 'none'; busy = false; }, 2000);
+  }
+
+  // Список заходів: GET /events -> [{id, title}]
+  async function loadEvents() {
+    try {
+      const events = await (await fetch(API + '/events')).json();
+      $('event').innerHTML = '';
+      for (const e of events) $('event').add(new Option(e.title, e.id));
+      updateCount();
+    } catch (e) {
+      $('event').add(new Option('Заходи не завантажились', ''));
+    }
+  }
+
+  // Лічильник: GET /count?event_id= -> {checked_in, total}
+  async function updateCount() {
+    try {
+      const c = await (await fetch(API + '/count?event_id=' + $('event').value)).json();
+      $('count').textContent = 'Прийшло ' + c.checked_in + ' з ' + c.total;
+    } catch (e) {
+      $('count').textContent = '';
+    }
+  }
+  $('event').addEventListener('change', updateCount);
+
+  // Відмітка: POST /checkin {token, event_id, pin} -> {result: ok | already | invalid | unauthorized, name, time}
+  async function checkIn(token) {
+    try {
+      const r = await fetch(API + '/checkin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: token, event_id: Number($('event').value), pin: $('pin').value })
+      });
+      const d = await r.json();
+      if (d.result === 'ok') show('ok', '✅ Присутній: ' + d.name);
+      else if (d.result === 'already') show('already', '⚠️ Вже пройшов о ' + d.time);
+      else if (d.result === 'unauthorized') show('invalid', 'Невірний PIN');
+      else show('invalid', '❌ Недійсний квиток');
+      updateCount();
+    } catch (e) {
+      show('info', 'Немає зв’язку з сервером. Зчитано: ' + token);
+    }
+  }
+
+  function onScan(text) {
+    if (busy) return;
+    busy = true;
+    checkIn(text.trim());
+  }
+
+  new Html5Qrcode('reader')
+    .start({ facingMode: 'environment' }, { fps: 10, qrbox: 250 }, onScan, () => {})
+    .catch(e => { $('reader').textContent = 'Камера недоступна: ' + e; });
+
+  // Ручний пошук: POST /search {q, event_id, pin} -> [{token, full_name, status}]
+  $('find').addEventListener('click', async () => {
+    $('list').textContent = 'Шукаю…';
+    try {
+      const r = await fetch(API + '/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ q: $('q').value, event_id: Number($('event').value), pin: $('pin').value })
+      });
+      const people = await r.json();
+      $('list').innerHTML = '';
+      if (!people.length) $('list').textContent = 'Нікого не знайдено';
+      for (const p of people) {
+        const row = document.createElement('div');
+        const name = document.createElement('span');
+        name.textContent = p.full_name + (p.status === 'checked_in' ? ' (вже тут)' : '');
+        const btn = document.createElement('button');
+        btn.textContent = 'Відмітити';
+        btn.onclick = () => { busy = true; checkIn(p.token); };
+        row.append(name, btn);
+        $('list').append(row);
+      }
+    } catch (e) {
+      $('list').textContent = 'Пошук поки не працює';
+    }
+  });
+
+  loadEvents();
+</script>
+</body>
+</html>
