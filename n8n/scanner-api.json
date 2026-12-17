@@ -1,0 +1,269 @@
+{
+  "name": "[Ковальчук] Сканер API",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "events",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://yana-kovalchuk.github.io"
+        }
+      },
+      "name": "Webhook /events",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        -304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ТИМЧАСОВО: тестові заходи, поки немає бази.\n// Потім тут буде Postgres: select id, title from events where starts_at > now() order by starts_at\nreturn [{ json: { data: [\n  { id: 1, title: 'Тестовий мітап (заглушка)' },\n  { id: 2, title: 'Тестовий курс (заглушка)' }\n] } }];"
+      },
+      "name": "Тестові заходи",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        96,
+        -304
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.data) }}",
+        "options": {}
+      },
+      "name": "Відповідь /events",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        336,
+        -304
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "checkin",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://yana-kovalchuk.github.io"
+        }
+      },
+      "name": "Webhook /checkin",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ТИМЧАСОВО: тестова перевірка квитка, поки немає бази.\n// PIN 1234; код test-ok -> присутній, test-already -> вже пройшов, решта -> недійсний.\n// Потім тут буде звірка PIN з organizers і update registrations у Postgres.\nconst b = $input.first().json.body;\nlet data;\nif (b.pin !== '1234') data = { result: 'unauthorized' };\nelse if (b.token === 'test-ok') data = { result: 'ok', name: 'Іван П.' };\nelse if (b.token === 'test-already') data = { result: 'already', time: '18:42' };\nelse data = { result: 'invalid' };\nreturn [{ json: { data } }];"
+      },
+      "name": "Тестова перевірка квитка",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        96,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.data) }}",
+        "options": {}
+      },
+      "name": "Відповідь /checkin",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        336,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "search",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://yana-kovalchuk.github.io"
+        }
+      },
+      "name": "Webhook /search",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ТИМЧАСОВО: тестовий пошук за прізвищем, поки немає бази.\n// Потім тут буде Postgres: participants + registrations, де full_name ilike '%q%'.\nconst b = $input.first().json.body;\nconst people = [\n  { token: 'test-ok', full_name: 'Іван Петренко', status: 'registered' },\n  { token: 'test-already', full_name: 'Олена Петрук', status: 'checked_in' }\n];\nconst q = String(b.q || '').toLowerCase();\nconst data = b.pin === '1234' ? people.filter(p => p.full_name.toLowerCase().includes(q)) : [];\nreturn [{ json: { data } }];"
+      },
+      "name": "Тестовий пошук",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        96,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.data) }}",
+        "options": {}
+      },
+      "name": "Відповідь /search",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        336,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "path": "count",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://yana-kovalchuk.github.io"
+        }
+      },
+      "name": "Webhook /count",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ТИМЧАСОВО: тестовий лічильник, поки немає бази.\n// Потім тут буде виклик «[Штибель] Статистика» для event_id із запиту.\nreturn [{ json: { data: { checked_in: 37, total: 120 } } }];"
+      },
+      "name": "Тестовий лічильник",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        96,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.data) }}",
+        "options": {}
+      },
+      "name": "Відповідь /count",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        336,
+        352
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook /events": {
+      "main": [
+        [
+          {
+            "node": "Тестові заходи",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Тестові заходи": {
+      "main": [
+        [
+          {
+            "node": "Відповідь /events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook /checkin": {
+      "main": [
+        [
+          {
+            "node": "Тестова перевірка квитка",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Тестова перевірка квитка": {
+      "main": [
+        [
+          {
+            "node": "Відповідь /checkin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook /search": {
+      "main": [
+        [
+          {
+            "node": "Тестовий пошук",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Тестовий пошук": {
+      "main": [
+        [
+          {
+            "node": "Відповідь /search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook /count": {
+      "main": [
+        [
+          {
+            "node": "Тестовий лічильник",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Тестовий лічильник": {
+      "main": [
+        [
+          {
+            "node": "Відповідь /count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}
