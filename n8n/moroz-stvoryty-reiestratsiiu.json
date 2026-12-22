@@ -1,0 +1,81 @@
+{
+  "name": "[Мороз] Створити реєстрацію",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "event_id",
+              "type": "number"
+            },
+            {
+              "name": "participant_id",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "id": "d8129247-de99-4246-bf58-4c5aa0ff3fcf",
+      "name": "Вхід",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -400,
+        -208
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "insert into registrations (event_id, participant_id)\nvalues ($1, $2)\non conflict (event_id, participant_id) do update set\n  token = case when registrations.status = 'cancelled' then gen_random_uuid() else registrations.token end,\n  reminder_24h_sent = case when registrations.status = 'cancelled' then false else registrations.reminder_24h_sent end,\n  reminder_1h_sent = case when registrations.status = 'cancelled' then false else registrations.reminder_1h_sent end,\n  status = case when registrations.status = 'cancelled' then 'registered' else registrations.status end\nreturning id as registration_id, token;",
+        "options": {
+          "queryReplacement": "={{ [$json.event_id, $json.participant_id] }}"
+        }
+      },
+      "id": "dfde260e-3721-4de1-95b4-94709338b341",
+      "name": "Записати",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        -176,
+        -208
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "buEtstmsXv9VY0eV",
+          "name": "Postgres account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Вхід": {
+      "main": [
+        [
+          {
+            "node": "Записати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "FLCS9aZlCHkPRLy2",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "e42fda83-4563-47bf-b6cd-e3fc14efbdab",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "YX8mmBvlsXYh9DQ9",
+  "tags": []
+}

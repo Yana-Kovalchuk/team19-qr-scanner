@@ -1,0 +1,255 @@
+{
+  "name": "[Мороз] Надіслати квиток",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "registration_id",
+              "type": "number"
+            },
+            {
+              "name": "header"
+            }
+          ]
+        }
+      },
+      "id": "139f816f-e895-4380-b821-9847a84832ce",
+      "name": "Вхід",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -544,
+        -256
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select r.token, p.telegram_id, p.full_name, e.title, e.place,\n  to_char(e.starts_at at time zone 'Europe/Kyiv', 'DD.MM.YYYY HH24:MI') as starts\nfrom registrations r\njoin events e on e.id = r.event_id\njoin participants p on p.id = r.participant_id\nwhere r.id = $1 and r.status <> 'cancelled';",
+        "options": {
+          "queryReplacement": "={{ [$json.registration_id] }}"
+        }
+      },
+      "id": "c93685b3-4583-42f7-8b72-3fe56e66c6fb",
+      "name": "Дані квитка",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        -320,
+        -256
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "buEtstmsXv9VY0eV",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "1990cf5b-5874-44f7-96e3-bf9d622399be",
+              "leftValue": "={{ $json.token }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b52da948-b005-4d6b-a013-d0dde6caefe1",
+      "name": "Є квиток?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -96,
+        -256
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://quickchart.io/qr",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "text",
+              "value": "={{ $json.token }}"
+            },
+            {
+              "name": "size",
+              "value": "400"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "84b3b221-54dd-4743-8f6a-9f58a2c902f0",
+      "name": "QR",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        112,
+        -256
+      ],
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "operation": "sendPhoto",
+        "chatId": "={{ $('Дані квитка').item.json.telegram_id }}",
+        "binaryData": true,
+        "additionalFields": {
+          "caption": "={{ (() => {\n  const t = $('Дані квитка').item.json;\n  const h = $('Вхід').item.json.header;\n  const s = v => String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');\n  return [h ? s(h) : null, s(t.title), t.starts, s(t.place), s(t.full_name), 'Покажіть цей код на вході']\n    .filter(Boolean).join('\\n');\n})() }}",
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "cd03f837-c953-4049-b310-1e649275d808",
+      "name": "Фото в чат",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        336,
+        -256
+      ],
+      "webhookId": "198016bd-d120-43f8-a1ec-6e4bab0d6730",
+      "credentials": {
+        "telegramApi": {
+          "id": "egqlMqNqrZkJrAeu",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\"sent\": true}",
+        "options": {}
+      },
+      "id": "d8eb16c4-b3e6-4028-854e-63b005871a6b",
+      "name": "Надіслано",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        560,
+        -256
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\"sent\": false}",
+        "options": {}
+      },
+      "id": "699793d7-38c3-4e64-a0e8-a4c8e07ca719",
+      "name": "Не надсилати",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        112,
+        -48
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Вхід": {
+      "main": [
+        [
+          {
+            "node": "Дані квитка",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Дані квитка": {
+      "main": [
+        [
+          {
+            "node": "Є квиток?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Є квиток?": {
+      "main": [
+        [
+          {
+            "node": "QR",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Не надсилати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QR": {
+      "main": [
+        [
+          {
+            "node": "Фото в чат",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Фото в чат": {
+      "main": [
+        [
+          {
+            "node": "Надіслано",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "FLCS9aZlCHkPRLy2",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "33aa8b6b-24ea-46f1-bf1f-30aeb3256535",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "1OOOthW1w9LfMAuk",
+  "tags": []
+}

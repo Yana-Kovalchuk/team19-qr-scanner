@@ -1,0 +1,1161 @@
+{
+  "name": "[Ковтун] Адмінка",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "chat_id",
+              "type": "number"
+            },
+            {
+              "name": "telegram_id",
+              "type": "number"
+            },
+            {
+              "name": "text"
+            },
+            {
+              "name": "data"
+            }
+          ]
+        }
+      },
+      "id": "d5367c11-8ec8-4562-8949-ab45f16effb4",
+      "name": "Вхід з роутера",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -768,
+        -128
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select telegram_id, name, role\nfrom organizers\nwhere telegram_id = $1 and role = 'admin';",
+        "options": {
+          "queryReplacement": "={{ [$json.telegram_id] }}"
+        }
+      },
+      "id": "76d74297-d2d6-48da-bb71-0921d661c034",
+      "name": "Перевірити права",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        -528,
+        -128
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "buEtstmsXv9VY0eV",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "adm1",
+              "leftValue": "={{ $json.role }}",
+              "rightValue": "admin",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b5852c6e-0b55-4938-a9a0-a5d3db7f3de8",
+      "name": "Це адмін?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -288,
+        -128
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Вхід з роутера').first().json.chat_id }}",
+        "text": "⛔ У вас немає прав адміністратора.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "61ee8e72-93f5-4c12-8d31-754489abe5e9",
+      "name": "Немає доступу",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -48,
+        128
+      ],
+      "webhookId": "fa08cf68-59af-48da-aaed-196252205c01",
+      "credentials": {
+        "telegramApi": {
+          "id": "egqlMqNqrZkJrAeu",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const inp = $('Вхід з роутера').first().json;\nconst text = (inp.text || '').trim();\nconst data = (inp.data || '').trim();\n\nlet action = 'menu';\nlet event_id = null;\nlet target_id = null;\nlet new_role = null;\nlet ev_title = null;\nlet ev_starts = null;\nlet ev_place = null;\nlet ev_capacity = null;\n\nif (text === '/admin' || data === 'adm_menu') {\n  action = 'menu';\n} else if (data === 'adm_stats') {\n  action = 'stats';\n} else if (data === 'adm_add_help') {\n  action = 'add_help';\n} else if (text.startsWith('/add_event')) {\n  const raw = text.replace(/^\\/add_event\\s*/, '');\n  const parts = raw.split('|').map(s => s.trim());\n  const cap = Number(parts[3]);\n  const dateOk = /^\\d{2}\\.\\d{2}\\.\\d{4}\\s+\\d{2}:\\d{2}$/.test(parts[1] || '');\n  if (parts.length === 4 && parts[0] && dateOk && parts[2] && Number.isInteger(cap) && cap > 0) {\n    action = 'add_event';\n    ev_title = parts[0];\n    ev_starts = parts[1];\n    ev_place = parts[2];\n    ev_capacity = cap;\n  } else {\n    action = 'add_error';\n  }\n} else if (data === 'adm_events') {\n  action = 'events_for_parts';\n} else if (data.startsWith('adm_part_')) {\n  action = 'participants';\n  event_id = Number(data.slice(9));\n} else if (data === 'adm_orgs') {\n  action = 'orgs';\n} else if (data.startsWith('adm_setrole_')) {\n  const parts = data.split('_');\n  target_id = Number(parts[2]);\n  new_role = parts[3] === 'admin' ? 'admin' : 'scanner';\n  if (target_id === Number(inp.telegram_id) && new_role !== 'admin') {\n    action = 'self_demote_error';\n  } else {\n    action = 'set_role';\n  }\n}\n\nreturn [{\n  json: {\n    chat_id: inp.chat_id,\n    telegram_id: inp.telegram_id,\n    action,\n    event_id,\n    target_id,\n    new_role,\n    ev_title,\n    ev_starts,\n    ev_place,\n    ev_capacity\n  }\n}];"
+      },
+      "id": "b491a06a-3b30-4a64-83ce-d005ed255ebb",
+      "name": "Розібрати адмін-дію",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -48,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "menu",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "menu"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "stats",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "stats"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "add_help",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "add_help"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "add_event",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "add_event"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "add_error",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "add_error"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "events_for_parts",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "events_for_parts"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "participants",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "participants"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "orgs",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "orgs"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "set_role",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "set_role"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "self_demote_error",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "self_demote_error"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d1683fff-c5b1-482b-a360-82d3e2ce2492",
+      "name": "Адмін-маршрутизатор",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        192,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Вхід з роутера').first().json.chat_id }}",
+        "text": "⚙️ Панель адміністратора. Оберіть розділ:",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "📊 Статистика",
+                    "additionalFields": {
+                      "callback_data": "adm_stats"
+                    }
+                  },
+                  {
+                    "text": "➕ Додати захід",
+                    "additionalFields": {
+                      "callback_data": "adm_add_help"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "📋 Учасники",
+                    "additionalFields": {
+                      "callback_data": "adm_events"
+                    }
+                  },
+                  {
+                    "text": "👥 Організатори",
+                    "additionalFields": {
+                      "callback_data": "adm_orgs"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "ae12c919-a6b7-4c3c-80b2-a9b1a32f55ec",
+      "name": "Адмін-меню",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        496,
+        -768
+      ],
+      "webhookId": "36fac939-2cb1-46a7-8bee-3e5e668348da",
+      "credentials": {
+        "telegramApi": {
+          "id": "egqlMqNqrZkJrAeu",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select e.id, e.title, e.place, e.capacity,\n  to_char(e.starts_at at time zone 'Europe/Kyiv', 'DD.MM.YYYY HH24:MI') as starts,\n  count(r.id) filter (where r.status = 'registered') as reg_cnt,\n  count(r.id) filter (where r.status = 'checked_in') as in_cnt,\n  count(r.id) filter (where r.status = 'cancelled') as canc_cnt\nfrom events e\nleft join registrations r on r.event_id = e.id\ngroup by e.id\norder by e.starts_at desc\nlimit 15;",
+        "options": {}
+      },
+      "id": "e550a10e-3347-4226-96fe-5ef4de6e3e18",
+      "name": "Статистика з БД",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        496,
+        -608
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "buEtstmsXv9VY0eV",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json).filter(r => r.id);\nif (!rows.length) {\n  return [{ json: { message: '📊 Заходів поки немає.' } }];\n}\nconst lines = rows.map(r => {\n  const active = Number(r.reg_cnt) + Number(r.in_cnt);\n  const free = Number(r.capacity) - active;\n  return `📌 ${r.title} (${r.starts}, ${r.place})\\n` +\n    `• Зареєстровано: ${r.reg_cnt} | Прийшли: ${r.in_cnt} | Скасовано: ${r.canc_cnt}\\n` +\n    `• Вільних місць: ${free} / ${r.capacity}`;\n});\nreturn [{ json: { message: '📊 Статистика заходів:\\n\\n' + lines.join('\\n\\n') } }];"
+      },
+      "id": "39e5055f-77d5-4b15-90b8-742ea52dd6c4",
+      "name": "Зібрати статистику",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        736,
+        -608
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Вхід з роутера').first().json.chat_id }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "3f2b2879-9891-4673-9305-ab0f79cbedb6",
+      "name": "Надіслати статистику",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        976,
+        -608
+      ],
+      "webhookId": "bb8bae33-6fd1-439d-801e-e0db249119f0",
+      "credentials": {
+        "telegramApi": {
+          "id": "egqlMqNqrZkJrAeu",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Вхід з роутера').first().json.chat_id }}",
+        "text": "➕ Щоб додати захід, надішліть команду у форматі:\n\n/add_event Назва | ДД.ММ.РРРР ГГ:ХХ | Місце | Місць\n\nПриклад:\n/add_event Воркшоп з AI | 25.12.2026 18:00 | ауд. 205 | 100",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "80289e78-bdad-4679-a8d9-dc67aae6e709",
+      "name": "Інструкція додавання",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        496,
+        -448
+      ],
+      "webhookId": "3561533e-823a-43b4-ac8a-1686e03fa53b",
+      "credentials": {
+        "telegramApi": {
+          "id": "egqlMqNqrZkJrAeu",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "insert into events (title, starts_at, place, capacity)\nvalues ($1, to_timestamp($2, 'DD.MM.YYYY HH24:MI')::timestamp at time zone 'Europe/Kyiv', $3, $4)\nreturning id, title, place, capacity,\n  to_char(starts_at at time zone 'Europe/Kyiv', 'DD.MM.YYYY HH24:MI') as starts;",
+        "options": {
+          "queryReplacement": "={{ [$json.ev_title, $json.ev_starts, $json.ev_place, $json.ev_capacity] }}"
+        }
+      },
+      "id": "6814ddb5-982a-4ed7-a716-e7e3bd96c814",
+      "name": "Створити захід в БД",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        496,
+        -288
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "buEtstmsXv9VY0eV",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Вхід з роутера').first().json.chat_id }}",
+        "text": "={{ '✅ Захід створено!\\n📌 ' + $json.title + '\\n🕒 ' + $json.starts + '\\n📍 ' + $json.place + '\\n👥 Місць: ' + $json.capacity }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "791bda91-58dd-46ac-a376-df5c055fad16",
+      "name": "Захід створено",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        736,
+        -288
+      ],
+      "webhookId": "fc73c64c-743e-4882-bdef-1a110f28ef1a",
+      "credentials": {
+        "telegramApi": {
+          "id": "egqlMqNqrZkJrAeu",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Вхід з роутера').first().json.chat_id }}",
+        "text": "⚠️ Неправильний формат. Використовуйте:\n/add_event Назва | ДД.ММ.РРРР ГГ:ХХ | Місце | Місць\n\nПриклад:\n/add_event Воркшоп з AI | 25.12.2026 18:00 | ауд. 205 | 100",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "f6d9dfe4-db3a-4298-9334-f62e47dcdd01",
+      "name": "Помилка формату",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        496,
+        -128
+      ],
+      "webhookId": "095003dd-2ae9-4f63-b425-484c8e7b3070",
+      "credentials": {
+        "telegramApi": {
+          "id": "egqlMqNqrZkJrAeu",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select id, title,\n  to_char(starts_at at time zone 'Europe/Kyiv', 'DD.MM.YYYY HH24:MI') as starts\nfrom events\norder by starts_at desc\nlimit 10;",
+        "options": {}
+      },
+      "id": "57236c0c-036f-4305-bccd-dda75d30b5c1",
+      "name": "Заходи для списку",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        496,
+        48
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "buEtstmsXv9VY0eV",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "adm2",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "number",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a7f172db-93c3-4022-9659-d08b1b08ac74",
+      "name": "Є заходи?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        736,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Вхід з роутера').first().json.chat_id }}",
+        "text": "={{ '📌 ' + $json.title + ' (' + $json.starts + ')' }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "📋 Показати учасників",
+                    "additionalFields": {
+                      "callback_data": "={{ 'adm_part_' + $json.id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c2e9c324-de3e-4cf6-bede-eba4af118998",
+      "name": "Кнопка заходу",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        976,
+        -16
+      ],
+      "webhookId": "9da4b2fe-8131-4af6-8ab9-4be486fe8583",
+      "credentials": {
+        "telegramApi": {
+          "id": "egqlMqNqrZkJrAeu",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Вхід з роутера').first().json.chat_id }}",
+        "text": "Заходів поки немає.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "0ae6ee1b-9584-429a-8616-ce7acd8b17d5",
+      "name": "Немає заходів",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        976,
+        128
+      ],
+      "webhookId": "21dba5fc-790c-43ec-a11b-e7c6a2161b4d",
+      "credentials": {
+        "telegramApi": {
+          "id": "egqlMqNqrZkJrAeu",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select p.full_name, p.phone, r.status, e.title\nfrom registrations r\njoin participants p on p.id = r.participant_id\njoin events e on e.id = r.event_id\nwhere r.event_id = $1\norder by r.created_at asc;",
+        "options": {
+          "queryReplacement": "={{ [$json.event_id] }}"
+        }
+      },
+      "id": "30c7f166-0f76-4123-8f8f-8cccbe6c4b59",
+      "name": "Учасники з БД",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        496,
+        288
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "buEtstmsXv9VY0eV",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json).filter(r => r.full_name);\nif (!rows.length) {\n  return [{ json: { message: '📋 На цей захід ще ніхто не зареєструвався.' } }];\n}\nconst icon = (s) => s === 'checked_in' ? '✅' : (s === 'cancelled' ? '❌' : '🎟');\nconst lines = rows.map((r, idx) => `${idx + 1}. ${icon(r.status)} ${r.full_name} (${r.phone})`);\nreturn [{ json: { message: `📋 Учасники «${rows[0].title}» (${rows.length}):\\n\\n` + lines.join('\\n') } }];"
+      },
+      "id": "1357b960-2539-4cd2-8871-6374ca783e23",
+      "name": "Зібрати список",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        736,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Вхід з роутера').first().json.chat_id }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "ac0aba77-697a-446b-8fdb-da88c990afe8",
+      "name": "Надіслати учасників",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        976,
+        288
+      ],
+      "webhookId": "fed96be5-7587-4371-97f9-78a3b99d8173",
+      "credentials": {
+        "telegramApi": {
+          "id": "egqlMqNqrZkJrAeu",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select telegram_id, name, pin, role\nfrom organizers\norder by role asc, name asc;",
+        "options": {}
+      },
+      "id": "c5c33fb8-38c8-48a3-97df-c6aed09a166a",
+      "name": "Список організаторів",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        496,
+        480
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "buEtstmsXv9VY0eV",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Вхід з роутера').first().json.chat_id }}",
+        "text": "={{ ($json.role === 'admin' ? '👑 ' : '📷 ') + $json.name + '\\nРоль: ' + ($json.role === 'admin' ? 'Адмін' : 'Сканер') + '\\nPIN: ' + $json.pin }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.role === 'admin' ? '⬇️ Забрати адмінку' : '👑 Зробити адміном' }}",
+                    "additionalFields": {
+                      "callback_data": "={{ 'adm_setrole_' + $json.telegram_id + '_' + ($json.role === 'admin' ? 'scanner' : 'admin') }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "bc4bd849-3eea-494a-83ac-e61f3cd69d2c",
+      "name": "Картка організатора",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        736,
+        480
+      ],
+      "webhookId": "734f36c0-deca-45dd-b5b2-65301e2be40b",
+      "credentials": {
+        "telegramApi": {
+          "id": "egqlMqNqrZkJrAeu",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update organizers\nset role = $1\nwhere telegram_id = $2\nreturning name, role;",
+        "options": {
+          "queryReplacement": "={{ [$json.new_role, $json.target_id] }}"
+        }
+      },
+      "id": "ede968f0-f62e-4ea0-b2d5-9f2e4e2f02b0",
+      "name": "Оновити роль в БД",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        496,
+        656
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "buEtstmsXv9VY0eV",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Вхід з роутера').first().json.chat_id }}",
+        "text": "={{ '✅ Роль для ' + $json.name + ' змінено на: ' + ($json.role === 'admin' ? '👑 Адмін' : '📷 Сканер') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "bdb5465f-54de-42c9-a270-6666b01f16a1",
+      "name": "Роль оновлено",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        736,
+        656
+      ],
+      "webhookId": "2c3cd3d3-be13-4874-b64e-aad0ec55670d",
+      "credentials": {
+        "telegramApi": {
+          "id": "egqlMqNqrZkJrAeu",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Вхід з роутера').first().json.chat_id }}",
+        "text": "⚠️ Ви не можете забрати права адміна у самого себе.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "6e535a32-6573-4bb3-b988-487d88fc65fe",
+      "name": "Не можна себе",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        496,
+        816
+      ],
+      "webhookId": "f15d7679-ec99-42e3-af44-aed85863b838",
+      "credentials": {
+        "telegramApi": {
+          "id": "egqlMqNqrZkJrAeu",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Вхід з роутера": {
+      "main": [
+        [
+          {
+            "node": "Перевірити права",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Перевірити права": {
+      "main": [
+        [
+          {
+            "node": "Це адмін?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Це адмін?": {
+      "main": [
+        [
+          {
+            "node": "Розібрати адмін-дію",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Немає доступу",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Розібрати адмін-дію": {
+      "main": [
+        [
+          {
+            "node": "Адмін-маршрутизатор",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Адмін-маршрутизатор": {
+      "main": [
+        [
+          {
+            "node": "Адмін-меню",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Статистика з БД",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Інструкція додавання",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Створити захід в БД",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Помилка формату",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Заходи для списку",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Учасники з БД",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Список організаторів",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Оновити роль в БД",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Не можна себе",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Статистика з БД": {
+      "main": [
+        [
+          {
+            "node": "Зібрати статистику",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Зібрати статистику": {
+      "main": [
+        [
+          {
+            "node": "Надіслати статистику",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Створити захід в БД": {
+      "main": [
+        [
+          {
+            "node": "Захід створено",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Заходи для списку": {
+      "main": [
+        [
+          {
+            "node": "Є заходи?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Є заходи?": {
+      "main": [
+        [
+          {
+            "node": "Кнопка заходу",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Немає заходів",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Учасники з БД": {
+      "main": [
+        [
+          {
+            "node": "Зібрати список",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Зібрати список": {
+      "main": [
+        [
+          {
+            "node": "Надіслати учасників",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Список організаторів": {
+      "main": [
+        [
+          {
+            "node": "Картка організатора",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Оновити роль в БД": {
+      "main": [
+        [
+          {
+            "node": "Роль оновлено",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "FLCS9aZlCHkPRLy2",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "2ae9a468-7efe-4a1b-845f-9f9e846b2f03",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "TDXiAeHBzMB9gKYc",
+  "tags": []
+}

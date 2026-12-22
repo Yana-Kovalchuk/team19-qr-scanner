@@ -1,0 +1,437 @@
+{
+  "name": "[Ковальчук] Сканер API",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "events",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://yana-kovalchuk.github.io"
+        }
+      },
+      "name": "Webhook /events",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        -304
+      ],
+      "webhookId": "3d07ed9d-e75f-44b7-90b3-70ee7a7dd086",
+      "id": "9c626d09-4e8c-40a6-b38d-a9162c198b72"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.data) }}",
+        "options": {}
+      },
+      "name": "Відповідь /events",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        -304
+      ],
+      "id": "d25d9904-56e1-4ace-b1da-5f98279fc129"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "checkin",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://yana-kovalchuk.github.io"
+        }
+      },
+      "name": "Webhook /checkin",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        -80
+      ],
+      "webhookId": "69a3a835-8875-4fe0-a8f4-3bc50124d23d",
+      "id": "de49bbdb-7522-4607-8758-919b44a0bb17"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.data) }}",
+        "options": {}
+      },
+      "name": "Відповідь /checkin",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        -80
+      ],
+      "id": "2abe4d0b-0cd1-4b4d-b198-3e711055b397"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "search",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://yana-kovalchuk.github.io"
+        }
+      },
+      "name": "Webhook /search",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        144
+      ],
+      "webhookId": "2d62320d-c9d1-48fb-ad05-52d844b8ffa0",
+      "id": "6c7e9596-c169-430e-b8d1-21fb6010c5d5"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.data) }}",
+        "options": {}
+      },
+      "name": "Відповідь /search",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        144
+      ],
+      "id": "d9dfb1f6-9ac4-4f3b-8235-8805a9dd9be0"
+    },
+    {
+      "parameters": {
+        "path": "count",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://yana-kovalchuk.github.io"
+        }
+      },
+      "name": "Webhook /count",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        352
+      ],
+      "webhookId": "a5bb47da-ba2e-4d81-9f9e-e31289e49693",
+      "id": "6a0820a7-485a-4fdf-a664-50a9521df4ac"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.data) }}",
+        "options": {}
+      },
+      "name": "Відповідь /count",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        352
+      ],
+      "id": "dc61fdfa-3f93-4ea9-a02a-1dfca26e3f7e"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Заходи, які ще не минули (для списку на сторінці сканера)\nselect id, title\nfrom events\nwhere starts_at > now() - interval '1 day'\norder by starts_at",
+        "options": {
+          "queryReplacement": ""
+        }
+      },
+      "name": "Заходи з БД",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "buEtstmsXv9VY0eV",
+          "name": "Postgres account"
+        }
+      },
+      "alwaysOutputData": true,
+      "id": "f4c38dfb-4ade-4e95-9fe3-e2ee75a6cdd6"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Зібрати рядки з бази в один масив для відповіді (порожні рядки пропускаємо)\nconst rows = $input.all().map(i => i.json).filter(r => Object.keys(r).length > 0);\nreturn [{ json: { data: rows } }];"
+      },
+      "name": "Зібрати заходи",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "19574d59-d5bd-4f1d-866a-ec69a0d38b00"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- $1 = токен з QR, $2 = захід, $3 = PIN організатора\n-- Один запит: перевіряє PIN і ставить «Присутній» лише якщо квиток ще не використаний,\n-- тому два сканери не можуть відмітити одну людину двічі.\nwith org as (\n  select coalesce(to_jsonb(o)->>'name', o.telegram_id::text) as who\n  from organizers o\n  where o.pin::text = $3::text\n  limit 1\n),\ncur as (\n  select r.status, r.checked_in_at\n  from registrations r\n  where r.token::text = $1::text and r.event_id = nullif($2::text, '')::int\n),\nupd as (\n  update registrations r\n  set status = 'checked_in', checked_in_at = now(), checked_in_by = (select who from org)\n  where r.token::text = $1::text\n    and r.event_id = nullif($2::text, '')::int\n    and r.status = 'registered'\n    and exists (select 1 from org)\n  returning r.participant_id\n)\nselect\n  case\n    when not exists (select 1 from org) then 'unauthorized'\n    when exists (select 1 from upd) then 'ok'\n    when (select status from cur) = 'checked_in' then 'already'\n    else 'invalid'\n  end as result,\n  (select p.full_name from participants p where p.id = (select participant_id from upd)) as name,\n  to_char((select checked_in_at from cur) at time zone 'Europe/Kyiv', 'HH24:MI') as time",
+        "options": {
+          "queryReplacement": "={{ [$json.body.token, $json.body.event_id, $json.body.pin] }}"
+        }
+      },
+      "name": "Відмітка в БД",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        220
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "buEtstmsXv9VY0eV",
+          "name": "Postgres account"
+        }
+      },
+      "alwaysOutputData": true,
+      "id": "900ff3e1-d327-412e-90fb-8878fa127292"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Віддати один рядок з бази як об'єкт відповіді\nreturn [{ json: { data: $input.first().json } }];"
+      },
+      "name": "Результат відмітки",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        220
+      ],
+      "id": "2f50056c-dacb-4ae7-847d-45c99fe6e143"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- $1 = частина прізвища, $2 = захід, $3 = PIN організатора\nselect r.token::text as token, p.full_name, r.status\nfrom registrations r\njoin participants p on p.id = r.participant_id\nwhere r.event_id = nullif($2::text, '')::int\n  and r.status <> 'cancelled'\n  and p.full_name ilike '%' || $1::text || '%'\n  and exists (select 1 from organizers o where o.pin::text = $3::text)\norder by p.full_name\nlimit 20",
+        "options": {
+          "queryReplacement": "={{ [$json.body.q || \"\", $json.body.event_id, $json.body.pin] }}"
+        }
+      },
+      "name": "Пошук у БД",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        440
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "buEtstmsXv9VY0eV",
+          "name": "Postgres account"
+        }
+      },
+      "alwaysOutputData": true,
+      "id": "6541caf3-30e7-41a9-9625-e6ac4ac0f611"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Зібрати рядки з бази в один масив для відповіді (порожні рядки пропускаємо)\nconst rows = $input.all().map(i => i.json).filter(r => Object.keys(r).length > 0);\nreturn [{ json: { data: rows } }];"
+      },
+      "name": "Зібрати пошук",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        440
+      ],
+      "id": "c1c995d8-5310-4292-88f5-5fedca510ecd"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Скільки прийшло з тих, хто зареєструвався на захід\nselect\n  count(*) filter (where status = 'checked_in')::int as checked_in,\n  count(*) filter (where status <> 'cancelled')::int as total\nfrom registrations\nwhere event_id = nullif($1::text, '')::int",
+        "options": {
+          "queryReplacement": "={{ [$json.query.event_id] }}"
+        }
+      },
+      "name": "Лічильник з БД",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        660
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "buEtstmsXv9VY0eV",
+          "name": "Postgres account"
+        }
+      },
+      "alwaysOutputData": true,
+      "id": "2f09e762-b9a8-4aca-b2c5-cc8b8555e351"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Віддати один рядок з бази як об'єкт відповіді\nreturn [{ json: { data: $input.first().json } }];"
+      },
+      "name": "Результат лічильника",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        660
+      ],
+      "id": "0c4e11c7-a890-4e49-8073-f053b97350a6"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook /events": {
+      "main": [
+        [
+          {
+            "node": "Заходи з БД",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Заходи з БД": {
+      "main": [
+        [
+          {
+            "node": "Зібрати заходи",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Зібрати заходи": {
+      "main": [
+        [
+          {
+            "node": "Відповідь /events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook /checkin": {
+      "main": [
+        [
+          {
+            "node": "Відмітка в БД",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Відмітка в БД": {
+      "main": [
+        [
+          {
+            "node": "Результат відмітки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Результат відмітки": {
+      "main": [
+        [
+          {
+            "node": "Відповідь /checkin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook /search": {
+      "main": [
+        [
+          {
+            "node": "Пошук у БД",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Пошук у БД": {
+      "main": [
+        [
+          {
+            "node": "Зібрати пошук",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Зібрати пошук": {
+      "main": [
+        [
+          {
+            "node": "Відповідь /search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook /count": {
+      "main": [
+        [
+          {
+            "node": "Лічильник з БД",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Лічильник з БД": {
+      "main": [
+        [
+          {
+            "node": "Результат лічильника",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Результат лічильника": {
+      "main": [
+        [
+          {
+            "node": "Відповідь /count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "FLCS9aZlCHkPRLy2",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "292d13c3-8c7b-4ef6-96c5-79e29cf169c3",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "pmXdVHe5v6rY30I7",
+  "tags": []
+}

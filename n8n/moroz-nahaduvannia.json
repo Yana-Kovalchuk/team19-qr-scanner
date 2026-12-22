@@ -1,0 +1,259 @@
+{
+  "name": "[Мороз] Нагадування",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "d8a6102e-5912-4950-a93a-0d71f7c5e208",
+      "name": "Кожні 15 хв",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select r.id as registration_id,\n  case when e.starts_at <= now() + interval '1 hour' then '1h' else '24h' end as kind\nfrom registrations r join events e on e.id = r.event_id\nwhere r.status = 'registered' and e.starts_at > now()\n  and ((e.starts_at <= now() + interval '1 hour' and not r.reminder_1h_sent)\n    or (e.starts_at > now() + interval '1 hour' and e.starts_at <= now() + interval '24 hours'\n        and not r.reminder_24h_sent));",
+        "options": {}
+      },
+      "id": "130dd584-693a-4d89-b4c9-658b2b74d05f",
+      "name": "Кому нагадати",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        224,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "buEtstmsXv9VY0eV",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "f2d49a05-0209-44a7-99a7-f2cf33d4a616",
+              "leftValue": "={{ $json.registration_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "number",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "290f1dc9-e706-42a4-8bd3-b1ecbee0a780",
+      "name": "Чи є кому?",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "e5287789-c813-4aad-bd1f-472281299a2e",
+      "name": "По одному",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        656,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "1OOOthW1w9LfMAuk",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/1OOOthW1w9LfMAuk",
+          "cachedResultName": "Команда 19 — (Мороз) Надіслати квиток"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "registration_id": "={{ $json.registration_id }}",
+            "header": "Нагадування"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "registration_id",
+              "displayName": "registration_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            },
+            {
+              "id": "header",
+              "displayName": "header",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "id": "ce7fe28b-ef05-4681-b3cc-81ffc41ec38d",
+      "name": "Надіслати квиток",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        96
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update registrations set\n  reminder_24h_sent = reminder_24h_sent or $2 = '24h',\n  reminder_1h_sent = reminder_1h_sent or $2 = '1h'\nwhere id = $1;",
+        "options": {
+          "queryReplacement": "={{ [$('По одному').item.json.registration_id, $('По одному').item.json.kind] }}"
+        }
+      },
+      "id": "d6da02af-51fe-44e7-9be1-f05d79a532e9",
+      "name": "Позначити",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1104,
+        96
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "buEtstmsXv9VY0eV",
+          "name": "Postgres account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Кожні 15 хв": {
+      "main": [
+        [
+          {
+            "node": "Кому нагадати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Кому нагадати": {
+      "main": [
+        [
+          {
+            "node": "Чи є кому?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Чи є кому?": {
+      "main": [
+        [
+          {
+            "node": "По одному",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "По одному": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Надіслати квиток",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Надіслати квиток": {
+      "main": [
+        [
+          {
+            "node": "Позначити",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "По одному",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Позначити": {
+      "main": [
+        [
+          {
+            "node": "По одному",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "FLCS9aZlCHkPRLy2",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "4b65b4ac-a176-43b4-aec3-2b0a3766f4f7",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "a4i9DpbMQO0qtkei",
+  "tags": []
+}
