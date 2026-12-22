@@ -19,18 +19,6 @@
     },
     {
       "parameters": {
-        "jsCode": "// ТИМЧАСОВО: тестові заходи, поки немає бази.\n// Потім тут буде Postgres: select id, title from events where starts_at > now() order by starts_at\nreturn [{ json: { data: [\n  { id: 1, title: 'Тестовий мітап (заглушка)' },\n  { id: 2, title: 'Тестовий курс (заглушка)' }\n] } }];"
-      },
-      "name": "Тестові заходи",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        96,
-        -304
-      ]
-    },
-    {
-      "parameters": {
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify($json.data) }}",
         "options": {}
@@ -39,7 +27,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        336,
+        660,
         -304
       ]
     },
@@ -62,18 +50,6 @@
     },
     {
       "parameters": {
-        "jsCode": "// ТИМЧАСОВО: тестова перевірка квитка, поки немає бази.\n// PIN 1234; код test-ok -> присутній, test-already -> вже пройшов, решта -> недійсний.\n// Потім тут буде звірка PIN з organizers і update registrations у Postgres.\nconst b = $input.first().json.body;\nlet data;\nif (b.pin !== '1234') data = { result: 'unauthorized' };\nelse if (b.token === 'test-ok') data = { result: 'ok', name: 'Іван П.' };\nelse if (b.token === 'test-already') data = { result: 'already', time: '18:42' };\nelse data = { result: 'invalid' };\nreturn [{ json: { data } }];"
-      },
-      "name": "Тестова перевірка квитка",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        96,
-        -80
-      ]
-    },
-    {
-      "parameters": {
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify($json.data) }}",
         "options": {}
@@ -82,7 +58,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        336,
+        660,
         -80
       ]
     },
@@ -105,18 +81,6 @@
     },
     {
       "parameters": {
-        "jsCode": "// ТИМЧАСОВО: тестовий пошук за прізвищем, поки немає бази.\n// Потім тут буде Postgres: participants + registrations, де full_name ilike '%q%'.\nconst b = $input.first().json.body;\nconst people = [\n  { token: 'test-ok', full_name: 'Іван Петренко', status: 'registered' },\n  { token: 'test-already', full_name: 'Олена Петрук', status: 'checked_in' }\n];\nconst q = String(b.q || '').toLowerCase();\nconst data = b.pin === '1234' ? people.filter(p => p.full_name.toLowerCase().includes(q)) : [];\nreturn [{ json: { data } }];"
-      },
-      "name": "Тестовий пошук",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        96,
-        144
-      ]
-    },
-    {
-      "parameters": {
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify($json.data) }}",
         "options": {}
@@ -125,7 +89,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        336,
+        660,
         144
       ]
     },
@@ -147,18 +111,6 @@
     },
     {
       "parameters": {
-        "jsCode": "// ТИМЧАСОВО: тестовий лічильник, поки немає бази.\n// Потім тут буде виклик «[Штибель] Статистика» для event_id із запиту.\nreturn [{ json: { data: { checked_in: 37, total: 120 } } }];"
-      },
-      "name": "Тестовий лічильник",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        96,
-        352
-      ]
-    },
-    {
-      "parameters": {
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify($json.data) }}",
         "options": {}
@@ -167,8 +119,124 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        336,
+        660,
         352
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Заходи, які ще не минули (для списку на сторінці сканера)\nselect id, title\nfrom events\nwhere starts_at > now() - interval '1 day'\norder by starts_at",
+        "options": {
+          "queryReplacement": ""
+        }
+      },
+      "name": "Заходи з БД",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        0
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Зібрати рядки з бази в один масив для відповіді (порожні рядки пропускаємо)\nconst rows = $input.all().map(i => i.json).filter(r => Object.keys(r).length > 0);\nreturn [{ json: { data: rows } }];"
+      },
+      "name": "Зібрати заходи",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- $1 = токен з QR, $2 = захід, $3 = PIN організатора\n-- Один запит: перевіряє PIN і ставить «Присутній» лише якщо квиток ще не використаний,\n-- тому два сканери не можуть відмітити одну людину двічі.\nwith org as (\n  select coalesce(to_jsonb(o)->>'name', o.telegram_id::text) as who\n  from organizers o\n  where o.pin::text = $3::text\n  limit 1\n),\ncur as (\n  select r.status, r.checked_in_at\n  from registrations r\n  where r.token::text = $1::text and r.event_id = nullif($2::text, '')::int\n),\nupd as (\n  update registrations r\n  set status = 'checked_in', checked_in_at = now(), checked_in_by = (select who from org)\n  where r.token::text = $1::text\n    and r.event_id = nullif($2::text, '')::int\n    and r.status = 'registered'\n    and exists (select 1 from org)\n  returning r.participant_id\n)\nselect\n  case\n    when not exists (select 1 from org) then 'unauthorized'\n    when exists (select 1 from upd) then 'ok'\n    when (select status from cur) = 'checked_in' then 'already'\n    else 'invalid'\n  end as result,\n  (select p.full_name from participants p where p.id = (select participant_id from upd)) as name,\n  to_char((select checked_in_at from cur) at time zone 'Europe/Kyiv', 'HH24:MI') as time",
+        "options": {
+          "queryReplacement": "={{ [$json.body.token, $json.body.event_id, $json.body.pin] }}"
+        }
+      },
+      "name": "Відмітка в БД",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        220
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Віддати один рядок з бази як об'єкт відповіді\nreturn [{ json: { data: $input.first().json } }];"
+      },
+      "name": "Результат відмітки",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- $1 = частина прізвища, $2 = захід, $3 = PIN організатора\nselect r.token::text as token, p.full_name, r.status\nfrom registrations r\njoin participants p on p.id = r.participant_id\nwhere r.event_id = nullif($2::text, '')::int\n  and r.status <> 'cancelled'\n  and p.full_name ilike '%' || $1::text || '%'\n  and exists (select 1 from organizers o where o.pin::text = $3::text)\norder by p.full_name\nlimit 20",
+        "options": {
+          "queryReplacement": "={{ [$json.body.q || \"\", $json.body.event_id, $json.body.pin] }}"
+        }
+      },
+      "name": "Пошук у БД",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        440
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Зібрати рядки з бази в один масив для відповіді (порожні рядки пропускаємо)\nconst rows = $input.all().map(i => i.json).filter(r => Object.keys(r).length > 0);\nreturn [{ json: { data: rows } }];"
+      },
+      "name": "Зібрати пошук",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Скільки прийшло з тих, хто зареєструвався на захід\nselect\n  count(*) filter (where status = 'checked_in')::int as checked_in,\n  count(*) filter (where status <> 'cancelled')::int as total\nfrom registrations\nwhere event_id = nullif($1::text, '')::int",
+        "options": {
+          "queryReplacement": "={{ [$json.query.event_id] }}"
+        }
+      },
+      "name": "Лічильник з БД",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        220,
+        660
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Віддати один рядок з бази як об'єкт відповіді\nreturn [{ json: { data: $input.first().json } }];"
+      },
+      "name": "Результат лічильника",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        660
       ]
     }
   ],
@@ -177,14 +245,25 @@
       "main": [
         [
           {
-            "node": "Тестові заходи",
+            "node": "Заходи з БД",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Тестові заходи": {
+    "Заходи з БД": {
+      "main": [
+        [
+          {
+            "node": "Зібрати заходи",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Зібрати заходи": {
       "main": [
         [
           {
@@ -199,14 +278,25 @@
       "main": [
         [
           {
-            "node": "Тестова перевірка квитка",
+            "node": "Відмітка в БД",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Тестова перевірка квитка": {
+    "Відмітка в БД": {
+      "main": [
+        [
+          {
+            "node": "Результат відмітки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Результат відмітки": {
       "main": [
         [
           {
@@ -221,14 +311,25 @@
       "main": [
         [
           {
-            "node": "Тестовий пошук",
+            "node": "Пошук у БД",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Тестовий пошук": {
+    "Пошук у БД": {
+      "main": [
+        [
+          {
+            "node": "Зібрати пошук",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Зібрати пошук": {
       "main": [
         [
           {
@@ -243,14 +344,25 @@
       "main": [
         [
           {
-            "node": "Тестовий лічильник",
+            "node": "Лічильник з БД",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Тестовий лічильник": {
+    "Лічильник з БД": {
+      "main": [
+        [
+          {
+            "node": "Результат лічильника",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Результат лічильника": {
       "main": [
         [
           {
