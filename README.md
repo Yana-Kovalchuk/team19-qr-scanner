@@ -42,3 +42,18 @@ PIN передається в тілі запиту, а не в адресі, і
 
 - `index.html` — сторінка сканера (HTML, CSS, JavaScript, бібліотека [html5-qrcode](https://github.com/mebjas/html5-qrcode)).
 - `n8n/scanner-api.json` — експорт сценарію n8n «[Ковальчук] Сканер API» (без облікових даних). Імпорт: у n8n створити сценарій → меню «…» → Import from File, потім вибрати підключення до Postgres у вузлах бази.
+
+
+## Усі сценарії n8n команди
+
+У папці `n8n/` лежать JSON-експорти всіх робочих сценаріїв проєкту (без облікових даних і тестових даних). Імпорт: n8n → Create workflow → Import from File.
+
+| Файл | Сценарій | Автор |
+| --- | --- | --- |
+| `kovtun-router-bota.json` | Роутер бота: /start, анкета, мої квитки, скасування | Ковтун Т. |
+| `kovtun-adminka.json` | Адмінка /admin: статистика, заходи, учасники, організатори | Ковтун Т. |
+| `moroz-stvoryty-reiestratsiiu.json` | Створити реєстрацію з унікальним токеном | Мороз А. |
+| `moroz-nadislaty-kvytok.json` | Надіслати квиток з QR-кодом | Мороз А. |
+| `moroz-nahaduvannia.json` | Нагадування за 24 год і за 1 год | Мороз А. |
+| `kovalchuk-skaner-api.json` | Сканер API: /events, /count, /checkin, /search | Ковальчук Я. |
+| `shtybel-pomylky.json` | Обробка помилок: журнал і сповіщення адміну | Штибель І. |
